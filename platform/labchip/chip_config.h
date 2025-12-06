@@ -8,16 +8,17 @@ extern "C" {
 #include "riscv.h"
 #include "clint.h"
 #include "uart.h"
+#include "gpio.h"
 
 
 // ================================
 //  System Clock
 // ================================
 // system clock frequency in Hz
-#define SYS_CLK_FREQ   16000000
+#define SYS_CLK_FREQ   40000000
 
 // CLINT time base frequency in Hz
-#define MTIME_FREQ     16000
+#define MTIME_FREQ     40000
 
 
 // ================================
@@ -32,8 +33,10 @@ extern "C" {
 #define UART_BASE               0x10020000U
 #define QSPI_FLASH_BASE         0x20000000U
 #define DRAM_BASE               0x80000000U
+#define GPIO_BASE               0x10010000U
 
 /* Peripheral Pointer Definition */
+// #define GPIOA_BASE              (GPIO_BASE)
 #define UART0_BASE              (UART_BASE)
 
 /* Peripheral Structure Definition */
@@ -43,6 +46,8 @@ extern "C" {
 #define PLIC                    ((PLIC_Type *)PLIC_BASE)
 #define PLIC_CC                 ((PLIC_ContextControl_Type *)(PLIC_BASE + 0x00200000U))
 #define UART0                   ((UART_Type *)UART0_BASE)
+#define GPIOA                   ((GPIO_Type *)GPIO_BASE)
+
 
 
 

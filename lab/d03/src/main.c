@@ -81,6 +81,7 @@ int main(int argc, char **argv) {
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
+
   char name[50];
   puts("Enter your name: ");
   scanf("%s", name);

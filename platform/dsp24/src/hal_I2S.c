@@ -46,10 +46,10 @@ void write_I2S_rx(int channel, int left, uint64_t data) {
 
 uint64_t write_I2S_tx_DMA(int channel, int dma_num, int length, uint64_t* read_addr, int left, int poll) {
     if (left) {
-        printf("Writing to left queue\n");
+        // printf("Writing to left queue\n");
         set_DMAP(dma_num, read_addr, I2S_TX_L, I2S_WATERMARK_TX_L, 8, 0, length, 3, poll);
     } else {
-        printf("Writing to right queue\n");
+        // printf("Writing to right queue\n");
         set_DMAP(dma_num, read_addr, I2S_TX_R, I2S_WATERMARK_TX_R, 8, 0, length, 3, poll);
     start_DMA(dma_num); }
 }

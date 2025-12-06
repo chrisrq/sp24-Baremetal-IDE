@@ -34,6 +34,7 @@ extern "C" {
 #define PLIC_BASE               0x0C000000U
 #define QSPI_FLASH_BASE         0x20000000U
 #define DRAM_BASE               0x80000000U
+#define UART_BASE               0x10020000U
 
 /* Peripheral Pointer Definition */
 #define UART0_BASE              (UART_BASE)

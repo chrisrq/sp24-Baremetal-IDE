@@ -10,6 +10,12 @@ extern "C" {
 #include "spi.h"
 #include "i2c.h"
 #include "uart.h"
+#include "gpio.h"
+#include "pwm.h"
+#include "pll.h"
+#include "hal_rcc.h"
+#include "hal_I2S.h"
+#include "hal_conv.h"
 
 
 // ================================
@@ -32,6 +38,12 @@ extern "C" {
 #define CACHE_CONTROLLER_BASE   0x02010000U
 #define SCRATCH_BASE            0x08000000U
 #define PLIC_BASE               0x0C000000U
+#define CLOCK_SELECTOR_BASE     0x00130000U
+#define PLL_BASE                0x00140000U
+
+#define GPIO_BASE               0x10010000U
+#define UART_BASE               0x10020000U
+#define PWM_BASE                0x10060000U
 #define QSPI_FLASH_BASE         0x20000000U
 #define DRAM_BASE               0x80000000U
 
@@ -42,17 +54,22 @@ extern "C" {
 
 /* Peripheral Pointer Definition */
 #define UART0_BASE              (UART_BASE)
+#define UART1_BASE              (UART_BASE + 0x1000)
+#define GPIOC_BASE              (GPIO_BASE + 0x2000)
 
 /* Peripheral Structure Definition */
 #define RCC                     ((RCC_Type *)RCC_BASE)
+#define CLOCK_SELECTOR          ((ClockSel_Type*)CLOCK_SELECTOR_BASE)
 #define PLL                     ((PLL_Type *)PLL_BASE)
 #define CLINT                   ((CLINT_Type *)CLINT_BASE)
 #define PLIC                    ((PLIC_Type *)PLIC_BASE)
 #define PLIC_CC                 ((PLIC_ContextControl_Type *)(PLIC_BASE + 0x00200000U))
 #define UART0                   ((UART_Type *)UART0_BASE)
+#define UART1                   ((UART_Type *)UART1_BASE)
+#define GPIOC                   ((GPIO_Type *)GPIOC_BASE)
+#define I2S0                    ((I2S_Type *)I2S_BASE)
 
-
-
+#define CONVACCEL               ((ConvAccel_Type *)CONV_BASE)
 
 #ifdef __cplusplus
 }
