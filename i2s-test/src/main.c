@@ -62,7 +62,7 @@ int main(int argc, char **argv) {
   uint64_t counter = 0;
   while (1) {
     // I2S0->TX_LENQUEUE2 = ((uint64_t*)audio)[counter % (994704/4)];
-    write_I2S_rx(2, 0, ((uint64_t*)audio)[counter % (994704/4)]);
+    write_I2S_tx(2, 0, ((uint64_t*)audio)[counter % (994704/4)]);
     // printf("Count: %d\r", counter);
     counter ++;
   }

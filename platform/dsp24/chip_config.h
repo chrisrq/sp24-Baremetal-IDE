@@ -14,7 +14,7 @@ extern "C" {
 #include "pwm.h"
 #include "pll.h"
 #include "hal_rcc.h"
-#include "hal_I2S.h"
+#include "hal_i2s_dsp25.h"
 #include "hal_conv.h"
 
 
