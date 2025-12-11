@@ -19,7 +19,7 @@
 #include "rocketcore.h"
 #include <inttypes.h>
 #include <stdbool.h>
-#include "roll.h"
+#include "meep.h"
 
 // I2S at 44kHz -> ~440hz square wave
 #define PULSE_PERIOD_SAMPLES (100) // 44kHz -> 100 samples per 440Hz period
@@ -27,23 +27,38 @@
 #define AMPLITUDE (0xEEEEEEEE) // Sample amplitude for 32 bit depth
 
 #define SPEAKER_CHANNEL 2
-#define MIC_CHANNEL 1
+#define MIC_CHANNEL 3
 
 // TODO: Verify clocks and clockdiv. Stolen from dsp-24 bmarks
 // https://github.com/ucb-bar/sp24-Baremetal-IDE/blob/dsp24-bmarks/i2s-test/src/main.c
-i2s_params_t i2s_params_default = {
+i2s_params_t i2s_params_mic = {
     .tx_en       = 1,
     .rx_en       = 1,
-    .bitdepth_tx = I2S_BITDEPTH_32,
-    .bitdepth_rx = I2S_BITDEPTH_32,
+    .bitdepth_tx = I2S_BITDEPTH_16,
+    .bitdepth_rx = I2S_BITDEPTH_16,
     .clkgen      = 1,
-    .dacen       = 1,
-    .ws_len      = 3,
+    .dacen       = 0,
+    .ws_len      = 1,
     .clkdiv      = 176,
-    .tx_fp       = 1,
-    .rx_fp       = 1,
+    .tx_fp       = 0,
+    .rx_fp       = 0,
     .tx_force_left = 0,
     .rx_force_left = 0
+};
+
+i2s_params_t i2s_params_speaker = {
+  .tx_en       = 1,
+  .rx_en       = 1,
+  .bitdepth_tx = I2S_BITDEPTH_16,
+  .bitdepth_rx = I2S_BITDEPTH_16,
+  .clkgen      = 1,
+  .dacen       = 1,
+  .ws_len      = 1,
+  .clkdiv      = 176,
+  .tx_fp       = 0,
+  .rx_fp       = 0,
+  .tx_force_left = 0,
+  .rx_force_left = 0
 };
 
 // PLL target frequency = 500 MHz; different than system clock of 50 MHz
@@ -61,16 +76,12 @@ void app_init() {
   uart_init(UART0, &UART_init_config);
   UART0->DIV = (target_frequency / 115200) - 1;
 
-  uint64_t mhartid = READ_CSR("mhartid");
+  printf("I2S params initializing\r\n");
 
-  printf("(BEGIN) On hart: %d", mhartid);
+  config_I2S(SPEAKER_CHANNEL, &i2s_params_speaker);
+  config_I2S(MIC_CHANNEL, &i2s_params_mic);
 
-  printf("I2S params initializing");
-
-  config_I2S(SPEAKER_CHANNEL, &i2s_params_default);
-  config_I2S(MIC_CHANNEL, &i2s_params_default);
-
-  printf("Init done");
+  printf("Init done\r\n");
 }
 
 void i2s_square_wave_test(void) {
@@ -85,7 +96,6 @@ void i2s_square_wave_test(void) {
     } else {
       data = 0;
     }
-
     write_I2S_tx(SPEAKER_CHANNEL, true, data);
     write_I2S_tx(SPEAKER_CHANNEL, false, data);
 
@@ -120,17 +130,73 @@ void i2s_playback_test(void) {
 
 }
 
+void i2s_mic_test(void) {
+  printf("Entered i2s_mic_test\r\n");
+  uint64_t counter = 0;
+  uint64_t playback = 0;
+  const uint64_t recording_cycle_length = 5 * 44100 / 4;
+  static uint64_t recorded_audio[5 * 44100 / 4];
+
+  // For reference: uint64_t target_frequency = 500000000l;
+  while (1) {
+    printf("Recording!\r\n");
+    while (counter < recording_cycle_length) {
+      recorded_audio[counter] = read_I2S_rx(MIC_CHANNEL, I2S_LEFT);
+      counter++;
+    }
+    printf("Playing!\r\n");
+    while (playback < counter) {
+      // int32_t* audio_ptr = &recorded_audio;
+      // int16_t sample1 = (int16_t)(audio_ptr[playback*4    ] >> 16);
+      // int16_t sample2 = (int16_t)(audio_ptr[playback*4 + 1] >> 16);
+      // int16_t sample3 = (int16_t)(audio_ptr[playback*4 + 2] >> 16);
+      // int16_t sample4 = (int16_t)(audio_ptr[playback*4 + 3] >> 16);
+      // uint64_t sample = (((uint64_t)sample1) << 48) || 
+      //                   (((uint64_t)sample2) << 32) || 
+      //                   (((uint64_t)sample3) << 16) || 
+      //                   (((uint64_t)sample4) << 0);
+
+      // uint16_t* audio_ptr = &recorded_audio;
+      // uint64_t left = ((uint64_t)(audio_ptr[((playback * 8) + 7) % counter]) << 48) | 
+      //                 ((uint64_t)(audio_ptr[((playback * 8) + 5) % counter]) << 32) | 
+      //                 ((uint64_t)(audio_ptr[((playback * 8) + 3) % counter]) << 16) | 
+      //                 ((uint64_t)(audio_ptr[((playback * 8) + 1) % counter]));
+
+      write_I2S_tx(SPEAKER_CHANNEL, I2S_LEFT, recorded_audio[playback]);
+      write_I2S_tx(SPEAKER_CHANNEL, I2S_RIGHT, recorded_audio[playback]);
+      playback++; 
+    }
+    counter = 0;
+    playback = 0;
+	}
+
+  printf("Error: skipped while loop\r\n");
+
+}
+
 void i2s_wav_playback_test(void) {
 
-  uint32_t counter = 0;
-  uint64_t* audio = roll_wav;
+  uint32_t i = 0;
+  uint16_t* audio = meep_wav;
 
   while (1) {
+    uint32_t len = 994704 / 2;
+    
+    // Current samples to transmit
+    uint64_t left = ((uint64_t)(audio[(i + 6) % len]) << 48) | 
+                    ((uint64_t)(audio[(i + 4) % len]) << 32) | 
+                    ((uint64_t)(audio[(i + 2) % len]) << 16) | 
+                    (uint64_t)(audio[i % len]);
 
-    write_I2S_tx(SPEAKER_CHANNEL, true, ((uint64_t*)audio)[counter % (994704/4)]);
-    write_I2S_tx(SPEAKER_CHANNEL, false, ((uint64_t*)audio)[counter % (994704/4)]);
+    uint64_t right = ((uint64_t)(audio[(i + 7) % len]) << 48) | 
+                     ((uint64_t)(audio[(i + 5) % len]) << 32) | 
+                     ((uint64_t)(audio[(i + 3) % len]) << 16) | 
+                     (uint64_t)(audio[(i + 1) % len]);
 
-    counter++;
+    write_I2S_tx(SPEAKER_CHANNEL, true, left);
+    write_I2S_tx(SPEAKER_CHANNEL, false, right);
+
+    i += 8;
 	}
 
 }
@@ -145,7 +211,7 @@ int main(int argc, char **argv) {
 
   /* Configure the system clock */
   /* Configure the system clock */
-  
+
   /* USER CODE BEGIN SysInit */
 
   /* USER CODE END SysInit */
@@ -156,7 +222,7 @@ int main(int argc, char **argv) {
   /* USER CODE END Init */
  
   // i2s_square_wave_test();
-  i2s_wav_playback_test();
+  i2s_square_wave_test();
 
   return 0;
 }
