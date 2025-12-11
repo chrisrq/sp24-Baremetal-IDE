@@ -117,6 +117,7 @@ add_subdirectory(lab)
 add_subdirectory(i2s-test)
 add_subdirectory(nick-i2s-test)
 add_subdirectory(shazam_demo)
+add_subdirectory(demo)
 
 target_link_libraries(app PRIVATE 
   -L${CMAKE_BINARY_DIR}/glossy -Wl,--whole-archive glossy -Wl,--no-whole-archive m
