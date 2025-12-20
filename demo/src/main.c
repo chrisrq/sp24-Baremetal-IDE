@@ -6,9 +6,58 @@
 // ==========================================
 // CONFIGURATION
 // ==========================================
-#define I2S_CHANNEL      0
 #define BLOCK_SIZE       64   // Number of samples to process per loop iteration
 #define FILTER_TAPS      16   // Length of the FIR filter kernel
+
+#define SPEAKER_CHANNEL 2
+#define MIC_CHANNEL 3
+
+// TODO: Verify clocks and clockdiv. Stolen from dsp-24 bmarks
+// https://github.com/ucb-bar/sp24-Baremetal-IDE/blob/dsp24-bmarks/i2s-test/src/main.c
+i2s_params_t i2s_params_mic = {
+    .tx_en       = 1,
+    .rx_en       = 1,
+    .bitdepth_tx = I2S_BITDEPTH_32,
+    .bitdepth_rx = I2S_BITDEPTH_32,
+    .clkgen      = 1,
+    .dacen       = 0,
+    .ws_len      = 3,
+    .clkdiv      = 88,
+    .tx_fp       = 0,
+    .rx_fp       = 0,
+    .tx_force_left = 0,
+    .rx_force_left = 0
+};
+
+i2s_params_t i2s_params_speaker = {
+  .tx_en       = 1,
+  .rx_en       = 1,
+  .bitdepth_tx = I2S_BITDEPTH_32,
+  .bitdepth_rx = I2S_BITDEPTH_32,
+  .clkgen      = 1,
+  .dacen       = 1,
+  .ws_len      = 3,
+  .clkdiv      = 88,
+  .tx_fp       = 0,
+  .rx_fp       = 0,
+  .tx_force_left = 0,
+  .rx_force_left = 0
+};
+
+uint64_t target_frequency = 500000000l;
+
+void app_init() {
+    printf("In app_init\n");
+  configure_pll(PLL, target_frequency/50000000, 0);
+  set_all_clocks(CLOCK_SELECTOR, 1);
+
+  UART_InitType UART_init_config;
+  UART_init_config.baudrate = 115200;
+  UART_init_config.mode = UART_MODE_TX_RX;
+  UART_init_config.stopbits = UART_STOPBITS_2;
+  uart_init(UART0, &UART_init_config);
+  UART0->DIV = (target_frequency / 115200) - 1;
+}
 
 // ==========================================
 // FILTER COEFFICIENTS
@@ -21,8 +70,8 @@ int32_t coeffs[FILTER_TAPS] = {
 // ==========================================
 // GLOBAL BUFFERS
 // ==========================================
-int32_t process_buffer[FILTER_TAPS - 1 + BLOCK_SIZE];
-int32_t output_buffer[BLOCK_SIZE];
+uint64_t process_buffer[FILTER_TAPS - 1 + BLOCK_SIZE];
+uint64_t output_buffer[BLOCK_SIZE];
 
 // ==========================================
 // HELPER: Vector FIR Implementation (RVV 1.0)
@@ -67,15 +116,14 @@ void vector_fir_process(int32_t *input_full, int32_t *output, int32_t *kernel, s
 // MAIN APP
 // ==========================================
 int main(void) {
+    printf("In main\n");
+    app_init();
+
     // 1. Initialize I2S
-    i2s_params_t i2s_params = {
-        .clkgen = 1, .tx_en = 1, .rx_en = 1, .dacen = 1,
-        .ws_len = 32, .bitdepth_tx = 32, .bitdepth_rx = 32,
-        .tx_fp = 0, .rx_fp = 0,
-        .tx_force_left = 0, .rx_force_left = 0,
-        .clkdiv = 10 
-    };
-    config_I2S(I2S_CHANNEL, &i2s_params);
+    config_I2S(SPEAKER_CHANNEL, &i2s_params_speaker);
+    config_I2S(MIC_CHANNEL, &i2s_params_mic);
+    printf("In intialized I2S\n");
+
 
     // 2. Initialize History Buffer
     for (int i = 0; i < FILTER_TAPS - 1; i++) {
@@ -89,17 +137,17 @@ int main(void) {
         
         // A. Read Block
         for (int i = 0; i < BLOCK_SIZE; i++) {
-            uint64_t raw_sample = read_I2S_rx(I2S_CHANNEL, I2S_LEFT);
-            current_input_ptr[i] = (int32_t)raw_sample;
+            uint64_t raw_sample = read_I2S_rx(MIC_CHANNEL, I2S_LEFT);
+            current_input_ptr[i] = raw_sample;
         }
 
         // B. Process Block
-        vector_fir_process(process_buffer, output_buffer, coeffs, BLOCK_SIZE);
+        // vector_fir_process(process_buffer, output_buffer, coeffs, BLOCK_SIZE);
 
         // C. Write Block
         for (int i = 0; i < BLOCK_SIZE; i++) {
-            write_I2S_tx(I2S_CHANNEL, I2S_LEFT, (uint64_t)output_buffer[i]);
-            write_I2S_tx(I2S_CHANNEL, I2S_RIGHT, (uint64_t)output_buffer[i]); 
+            write_I2S_tx(SPEAKER_CHANNEL, I2S_LEFT, (uint64_t)current_input_ptr[i]);
+            write_I2S_tx(SPEAKER_CHANNEL, I2S_RIGHT, (uint64_t)current_input_ptr[i]); 
         }
 
         // D. Update History (Overlap-Save)

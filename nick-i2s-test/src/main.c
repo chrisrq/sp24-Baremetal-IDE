@@ -19,7 +19,6 @@
 #include "rocketcore.h"
 #include <inttypes.h>
 #include <stdbool.h>
-#include "meep.h"
 
 // I2S at 44kHz -> ~440hz square wave
 #define PULSE_PERIOD_SAMPLES (100) // 44kHz -> 100 samples per 440Hz period
@@ -34,12 +33,12 @@
 i2s_params_t i2s_params_mic = {
     .tx_en       = 1,
     .rx_en       = 1,
-    .bitdepth_tx = I2S_BITDEPTH_16,
-    .bitdepth_rx = I2S_BITDEPTH_16,
+    .bitdepth_tx = I2S_BITDEPTH_32,
+    .bitdepth_rx = I2S_BITDEPTH_32,
     .clkgen      = 1,
     .dacen       = 0,
-    .ws_len      = 1,
-    .clkdiv      = 176,
+    .ws_len      = 3,
+    .clkdiv      = 88,
     .tx_fp       = 0,
     .rx_fp       = 0,
     .tx_force_left = 0,
@@ -49,12 +48,12 @@ i2s_params_t i2s_params_mic = {
 i2s_params_t i2s_params_speaker = {
   .tx_en       = 1,
   .rx_en       = 1,
-  .bitdepth_tx = I2S_BITDEPTH_16,
-  .bitdepth_rx = I2S_BITDEPTH_16,
+  .bitdepth_tx = I2S_BITDEPTH_32,
+  .bitdepth_rx = I2S_BITDEPTH_32,
   .clkgen      = 1,
   .dacen       = 1,
-  .ws_len      = 1,
-  .clkdiv      = 176,
+  .ws_len      = 3,
+  .clkdiv      = 88,
   .tx_fp       = 0,
   .rx_fp       = 0,
   .tx_force_left = 0,
@@ -134,17 +133,26 @@ void i2s_mic_test(void) {
   printf("Entered i2s_mic_test\r\n");
   uint64_t counter = 0;
   uint64_t playback = 0;
-  const uint64_t recording_cycle_length = 5 * 44100 / 4;
-  static uint64_t recorded_audio[5 * 44100 / 4];
+  // const static int playback_seconds = 5;
+  // const static int num_samples_per_i2s_frame = 2;
+  
+  // const uint64_t recording_cycle_length = 5 * 44100 / 4;
+  // static uint64_t recorded_audio[5 * 44100 / 4];
 
+  // const uint64_t recording_cycle_length = (uint64_t) 0.1 * 44100 / 2;
+  // static uint64_t recorded_audio[(uint64_t) (0.1 * 44100 / 2)];
+
+  const uint64_t recording_cycle_length = 2048;
+  static uint64_t recorded_audio[2048];
+  
   // For reference: uint64_t target_frequency = 500000000l;
   while (1) {
-    printf("Recording!\r\n");
+    // printf("Recording!\r\n");
     while (counter < recording_cycle_length) {
       recorded_audio[counter] = read_I2S_rx(MIC_CHANNEL, I2S_LEFT);
       counter++;
     }
-    printf("Playing!\r\n");
+    // printf("Playing!\r\n");
     while (playback < counter) {
       // int32_t* audio_ptr = &recorded_audio;
       // int16_t sample1 = (int16_t)(audio_ptr[playback*4    ] >> 16);
@@ -177,7 +185,7 @@ void i2s_mic_test(void) {
 void i2s_wav_playback_test(void) {
 
   uint32_t i = 0;
-  uint16_t* audio = meep_wav;
+  uint16_t* audio = NULL;
 
   while (1) {
     uint32_t len = 994704 / 2;
@@ -201,6 +209,20 @@ void i2s_wav_playback_test(void) {
 
 }
 
+void i2s_feedback_test(void) {
+  uint64_t mic_output;
+  int32_t* samples = &mic_output;
+  while (1) {
+    mic_output = read_I2S_rx(MIC_CHANNEL, I2S_LEFT);
+
+    // uint64_t speaker_output = ((uint64_t)(samples[1] << 1) << 32) | ((uint64_t)(samples[0] << 2));
+
+
+    write_I2S_tx(SPEAKER_CHANNEL, I2S_LEFT, mic_output);
+    write_I2S_tx(SPEAKER_CHANNEL, I2S_RIGHT, mic_output);
+  }
+}
+
 
 /**
   * @brief  The application entry point.
@@ -222,7 +244,8 @@ int main(int argc, char **argv) {
   /* USER CODE END Init */
  
   // i2s_square_wave_test();
-  i2s_square_wave_test();
+  i2s_feedback_test();
+  // i2s_mic_test();
 
   return 0;
 }
